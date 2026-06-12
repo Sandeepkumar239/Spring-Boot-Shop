@@ -1,0 +1,12 @@
+target/
+.idea/
+*.iml
+.vscode/
+*.log
+.DS_Store
+.mvn/
+HELP.md
+*.class
+build/
+.gradle/
+out/

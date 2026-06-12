@@ -1,0 +1,597 @@
+{
+  "info": {
+    "_postman_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "name": "spring-shop",
+    "description": "End-to-end Postman collection for the spring-shop interview-prep backend.\n\n**How to use:**\n1. Start the app: `mvn spring-boot:run`\n2. Run requests in order (start with `Auth > Login - Alice`). Login requests auto-save the JWT into the `userToken` / `adminToken` collection variables, so subsequent requests authenticate automatically.\n3. The `Negative tests` folder demonstrates 401/403/400 responses.\n\n**Variables you can edit:**\n- `baseUrl` (default `http://localhost:8080`)\n- `productId` (default `1`) — used by product/order requests\n\n**Demo credentials (seeded by `DataSeeder`):**\n- ADMIN: `admin@shop.local` / `admin123`\n- USER:  `alice@shop.local` / `alice123`",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 - Auth",
+      "item": [
+        {
+          "name": "Login - Alice (USER)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Response has accessToken', () => pm.expect(json.accessToken).to.be.a('string'));",
+                  "pm.test('Role is USER', () => pm.expect(json.role).to.eql('USER'));",
+                  "pm.collectionVariables.set('userToken', json.accessToken);",
+                  "console.log('Saved userToken to collection variables.');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"alice@shop.local\",\n  \"password\": \"alice123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            },
+            "description": "Logs in as the seeded USER `alice`. The returned JWT is auto-saved as the `userToken` collection variable, so the rest of the user-facing requests can use it via `Bearer {{userToken}}`."
+          }
+        },
+        {
+          "name": "Login - Admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Role is ADMIN', () => pm.expect(json.role).to.eql('ADMIN'));",
+                  "pm.collectionVariables.set('adminToken', json.accessToken);",
+                  "console.log('Saved adminToken to collection variables.');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@shop.local\",\n  \"password\": \"admin123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            },
+            "description": "Logs in as the seeded ADMIN. The returned JWT is auto-saved as the `adminToken` collection variable for use by the admin-only product CRUD endpoints."
+          }
+        },
+        {
+          "name": "Register new user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('Has accessToken', () => pm.expect(json.accessToken).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Bob Buyer\",\n  \"email\": \"bob@shop.local\",\n  \"password\": \"bobsecret1\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "register"]
+            },
+            "description": "Creates a new USER and returns a JWT for them. If the email already exists, you'll get a 409 — change the email and retry."
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Products (public)",
+      "item": [
+        {
+          "name": "List products (default pagination)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Response is a Page', () => pm.expect(json).to.have.property('content'));",
+                  "pm.test('Seeded 5 products', () => pm.expect(json.totalElements).to.eql(5));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/products",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "products"]
+            },
+            "description": "Public endpoint. Returns a Spring Data Page (default size 20, sorted by `name` asc). Cached via `@Cacheable`."
+          }
+        },
+        {
+          "name": "Search + paginate",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/products?q=mouse&page=0&size=5&sort=price,asc",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "products"],
+              "query": [
+                { "key": "q", "value": "mouse", "description": "Free-text search on name" },
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "5" },
+                { "key": "sort", "value": "price,asc", "description": "Spring Data sort: field,direction" }
+              ]
+            },
+            "description": "Exercises the Spring Data `Pageable` resolver — pagination, sorting, and a search filter."
+          }
+        },
+        {
+          "name": "Get product by ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Returns the requested id', () => pm.expect(json.id.toString()).to.eql(pm.collectionVariables.get('productId').toString()));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/products/{{productId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "products", "{{productId}}"]
+            },
+            "description": "Public endpoint. `@PathVariable @Positive` validation enforces `id > 0`."
+          }
+        },
+        {
+          "name": "Get price in INR (WebClient + Resilience4j)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Currency is INR', () => pm.expect(json.currency).to.eql('INR'));",
+                  "pm.test('Amount is positive', () => pm.expect(Number(json.amount)).to.be.greaterThan(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/products/{{productId}}/price-in-inr",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "products", "{{productId}}", "price-in-inr"]
+            },
+            "description": "Calls the public Frankfurter exchange-rate API via `WebClient`, protected by Resilience4j `@Retry` (3 attempts, 500ms backoff). On total failure, falls back to a hard-coded rate of 83.50.\n\n**To force the fallback:** disconnect from the internet and re-run. After ~1.5s you should still get a result — but using the fallback rate."
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Products (admin only)",
+      "item": [
+        {
+          "name": "Create product (ADMIN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Has Location header', () => pm.expect(pm.response.headers.get('Location')).to.include('/api/products/'));",
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('createdProductId', json.id);",
+                  "console.log('Created product id:', json.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Test Widget\",\n  \"sku\": \"PT-001\",\n  \"price\": 19.99,\n  \"stock\": 50\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/products",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "products"]
+            },
+            "description": "Requires `ROLE_ADMIN` (enforced by `@PreAuthorize`). Run `Auth > Login - Admin` first.\n\nResponds with 201 Created + a `Location` header — classic REST convention."
+          }
+        },
+        {
+          "name": "Update product (ADMIN)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Wireless Mouse (revised)\",\n  \"price\": 24.99,\n  \"stock\": 100\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/products/{{productId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "products", "{{productId}}"]
+            },
+            "description": "Updates an existing product. ADMIN only."
+          }
+        },
+        {
+          "name": "Delete product (ADMIN)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/products/{{createdProductId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "products", "{{createdProductId}}"]
+            },
+            "description": "Deletes the product created in the `Create product` request above (uses `createdProductId`). Returns 204 No Content."
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Orders",
+      "item": [
+        {
+          "name": "Place an order",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('Status is PENDING', () => pm.expect(json.status).to.eql('PENDING'));",
+                  "pm.test('Has totalAmount', () => pm.expect(Number(json.totalAmount)).to.be.greaterThan(0));",
+                  "pm.collectionVariables.set('orderId', json.id);",
+                  "console.log('Saved orderId:', json.id);",
+                  "console.log('Now check the app console — you should see the [shop-async-1] [email-mock] log lines!');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{userToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lines\": [\n    { \"productId\": 1, \"quantity\": 2 },\n    { \"productId\": 2, \"quantity\": 1 }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/orders",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "orders"]
+            },
+            "description": "Authenticated endpoint — needs `userToken`. After the transaction commits, an `OrderPlacedEvent` is published; the `EmailService` listens with `@Async + @TransactionalEventListener(AFTER_COMMIT)` and logs a (mock) confirmation on the `shop-async-N` thread.\n\n**Verification:** check the running app's console for:\n```\n[shop-async-1] [email-mock] Sending order confirmation for order #X ...\n```"
+          }
+        },
+        {
+          "name": "Get order by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{userToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/{{orderId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "orders", "{{orderId}}"]
+            },
+            "description": "Returns 404 if the order doesn't exist, 403 if it belongs to someone else (unless you're ADMIN)."
+          }
+        },
+        {
+          "name": "My orders",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{userToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/me?page=0&size=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "orders", "me"],
+              "query": [
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "10" }
+              ]
+            },
+            "description": "Paginated list of the logged-in user's orders."
+          }
+        },
+        {
+          "name": "Cancel order",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{userToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/{{orderId}}/cancel",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "orders", "{{orderId}}", "cancel"]
+            },
+            "description": "Cancels a PENDING order (transition: PENDING -> CANCELLED). Stock is restored. Returns 409 if the order is already shipped/cancelled."
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 - Actuator",
+      "item": [
+        {
+          "name": "Health (public)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Status UP', () => pm.expect(json.status).to.eql('UP'));",
+                  "pm.test('Custom inventory indicator present', () => pm.expect(json.components.inventory).to.exist);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["actuator", "health"]
+            },
+            "description": "Public health endpoint. Includes the custom `inventory` `HealthIndicator` and the Kubernetes-style `liveness` / `readiness` groups."
+          }
+        },
+        {
+          "name": "Info (public)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/info",
+              "host": ["{{baseUrl}}"],
+              "path": ["actuator", "info"]
+            }
+          }
+        },
+        {
+          "name": "Metrics (ADMIN only)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/metrics",
+              "host": ["{{baseUrl}}"],
+              "path": ["actuator", "metrics"]
+            },
+            "description": "All non-health actuator endpoints are locked down to `ROLE_ADMIN`. Run `Auth > Login - Admin` first."
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 - Negative tests (expected to fail)",
+      "item": [
+        {
+          "name": "Login with wrong password -> 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"alice@shop.local\",\n  \"password\": \"WRONG\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            }
+          }
+        },
+        {
+          "name": "Create product as USER -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{userToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Forbidden\",\n  \"sku\": \"FORBID-1\",\n  \"price\": 1.00,\n  \"stock\": 1\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/products",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "products"]
+            },
+            "description": "Proves `@PreAuthorize(\"hasRole('ADMIN')\")` is enforced. Alice has `ROLE_USER`, so this returns 403."
+          }
+        },
+        {
+          "name": "Create product with invalid body -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "const json = pm.response.json();",
+                  "pm.test('Returns ProblemDetail with errors map', () => pm.expect(json.errors).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"\",\n  \"sku\": \"\",\n  \"price\": -5,\n  \"stock\": -1\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/products",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "products"]
+            },
+            "description": "All four fields fail Bean Validation. The global `@RestControllerAdvice` translates this into an RFC 7807 `ProblemDetail` with an `errors` map of `field -> message`."
+          }
+        },
+        {
+          "name": "My orders without token -> 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "orders", "me"]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string",
+      "description": "Base URL of the spring-shop app. Change to your deployed URL if needed."
+    },
+    {
+      "key": "userToken",
+      "value": "",
+      "type": "string",
+      "description": "Auto-populated by `Auth > Login - Alice`."
+    },
+    {
+      "key": "adminToken",
+      "value": "",
+      "type": "string",
+      "description": "Auto-populated by `Auth > Login - Admin`."
+    },
+    {
+      "key": "productId",
+      "value": "1",
+      "type": "string",
+      "description": "Default product id used by product/order requests."
+    },
+    {
+      "key": "orderId",
+      "value": "",
+      "type": "string",
+      "description": "Auto-populated by `Orders > Place an order`."
+    },
+    {
+      "key": "createdProductId",
+      "value": "",
+      "type": "string",
+      "description": "Auto-populated by `Products (admin) > Create product`."
+    }
+  ]
+}

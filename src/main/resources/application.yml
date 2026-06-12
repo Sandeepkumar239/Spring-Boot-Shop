@@ -1,0 +1,77 @@
+spring:
+  application:
+    name: spring-shop
+  profiles:
+    active: dev
+
+  datasource:
+    url: jdbc:h2:mem:shop;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+  h2:
+    console:
+      enabled: true        # http://localhost:8080/h2-console (dev only)
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    open-in-view: false    # anti-pattern off
+    properties:
+      hibernate:
+        format_sql: true
+    show-sql: false
+
+server:
+  port: 8080
+  shutdown: graceful
+spring.lifecycle.timeout-per-shutdown-phase: 20s
+
+# === Type-safe app properties (bound to AppProperties.java) ===
+app:
+  jwt:
+    secret: "change-me-change-me-change-me-32-bytes!!"   # >= 32 bytes for HS256
+    ttl-seconds: 3600
+    issuer: "spring-shop"
+  bootstrap:
+    seed-data: true        # insert demo products + admin on startup
+
+# === Resilience4j retry policy for ExchangeRateClient ===
+resilience4j:
+  retry:
+    instances:
+      exchangeRate:
+        max-attempts: 3
+        wait-duration: 500ms
+        exponential-backoff-multiplier: 2
+        retry-exceptions:
+          - org.springframework.web.reactive.function.client.WebClientException
+          - org.springframework.web.reactive.function.client.WebClientResponseException
+          - java.net.ConnectException
+          - java.util.concurrent.TimeoutException
+          - java.lang.IllegalStateException
+
+# === Actuator ===
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info, metrics, prometheus, beans, mappings, env, loggers
+  endpoint:
+    health:
+      show-details: always
+      probes.enabled: true
+  info:
+    java.enabled: true
+    os.enabled: true
+
+info:
+  app:
+    name: spring-shop
+    description: Mini e-commerce API for Spring Boot interview prep
+
+logging:
+  level:
+    com.interviewprep: INFO
+    org.hibernate.SQL: INFO
